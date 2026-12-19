@@ -1,7 +1,7 @@
-# RunCat Neo custom metrics: Claude / Codex / Gemini rate limits
+# RunCat Neo custom metrics: Claude / Codex / Gemini / Copilot rate limits
 
 [RunCat Neo のカスタムメトリクス](https://zenn.dev/kyome/articles/eb4a9f664002ad) 用に、
-Claude Code、Codex (ChatGPT)、Gemini (Antigravity) のレート制限使用率を JSON で書き出すスクリプト。
+Claude Code、Codex (ChatGPT)、Gemini (Antigravity)、GitHub Copilot のレート制限使用率を JSON で書き出すスクリプト。
 
 ## 出力
 
@@ -11,6 +11,7 @@ Claude Code、Codex (ChatGPT)、Gemini (Antigravity) のレート制限使用率
 - `~/.runcat/claude-usage.json` — 5h / Weekly の使用率とリセット時刻
 - `~/.runcat/codex-usage.json` — 同上
 - `~/.runcat/gemini-usage.json` — 同上
+- `~/.runcat/copilot-usage.json` — 月ごとの枠の使用率とリセット時刻
 
 ## データソース
 
@@ -62,6 +63,11 @@ Claude Code、Codex (ChatGPT)、Gemini (Antigravity) のレート制限使用率
   使用率に変換して書き出す。認証は `agy` に任せており、未ログインなどで
   取得できないときは前回の JSON を残す。復旧するには `agy login` を実行する。
   `agy` の場所は既定で `~/.local/bin/agy`。環境変数 `AGY_BIN` で変更できる。
+- **Copilot**: GitHub CLI のログインを使い、`gh api /copilot_internal/user` の
+  `quota_snapshots` を読む。公開ドキュメントにない API なので、予告なく変わる
+  可能性がある。Premium / Chat / Completions のうち、契約プランに上限がある枠だけを
+  表示する(Copilot Free なら Chat と Completions)。メニューバーには、表示する枠の
+  うち先頭の使用率を出す。取得できないときは前回の JSON を残す。
 
 ## セットアップ
 
@@ -71,7 +77,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.yuto-ts.runcat-metri
 
 RunCat Neo 側: 設定 > メトリクス > カスタムメトリクス から
 `~/.runcat/claude-usage.json`、`~/.runcat/codex-usage.json`、
-`~/.runcat/gemini-usage.json` を登録する。
+`~/.runcat/gemini-usage.json`、`~/.runcat/copilot-usage.json` を登録する。
 
 ## 運用
 
