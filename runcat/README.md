@@ -1,7 +1,7 @@
-# RunCat Neo custom metrics: Claude / Codex rate limits
+# RunCat Neo custom metrics: Claude / Codex / Gemini rate limits
 
 [RunCat Neo のカスタムメトリクス](https://zenn.dev/kyome/articles/eb4a9f664002ad) 用に、
-Claude Code と Codex (ChatGPT) のレート制限使用率を JSON で書き出すスクリプト。
+Claude Code、Codex (ChatGPT)、Gemini (Antigravity) のレート制限使用率を JSON で書き出すスクリプト。
 
 ## 出力
 
@@ -10,6 +10,7 @@ Claude Code と Codex (ChatGPT) のレート制限使用率を JSON で書き出
 
 - `~/.runcat/claude-usage.json` — 5h / Weekly の使用率とリセット時刻
 - `~/.runcat/codex-usage.json` — 同上
+- `~/.runcat/gemini-usage.json` — 同上
 
 ## データソース
 
@@ -56,6 +57,11 @@ Claude Code と Codex (ChatGPT) のレート制限使用率を JSON で書き出
 - **Codex**: `~/.codex/sessions/**/*.jsonl` の最新 `token_count` イベントの
   `rate_limits` を読む(ネットワーク不要)。Codex を使った時点の値なので、
   しばらく使っていないと古い値のままになる。
+- **Gemini**: Antigravity CLI の `agy usage --json` から、Gemini モデルの枠
+  (`gemini-5h` / `gemini-weekly`)を読む。`agy` が返すのは残量なので、
+  使用率に変換して書き出す。認証は `agy` に任せており、未ログインなどで
+  取得できないときは前回の JSON を残す。復旧するには `agy login` を実行する。
+  `agy` の場所は既定で `~/.local/bin/agy`。環境変数 `AGY_BIN` で変更できる。
 
 ## セットアップ
 
@@ -64,7 +70,8 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.yuto-ts.runcat-metri
 ```
 
 RunCat Neo 側: 設定 > メトリクス > カスタムメトリクス から
-`~/.runcat/claude-usage.json` と `~/.runcat/codex-usage.json` を登録する。
+`~/.runcat/claude-usage.json`、`~/.runcat/codex-usage.json`、
+`~/.runcat/gemini-usage.json` を登録する。
 
 ## 運用
 
