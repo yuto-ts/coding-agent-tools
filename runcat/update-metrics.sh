@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # RunCat Neo custom metrics updater.
-# Writes ~/.runcat/claude-usage.json and ~/.runcat/codex-usage.json in the
+# Writes ~/.runcat/{claude,codex,gemini}-usage.json in the
 # RunCat Neo custom-metrics format (https://zenn.dev/kyome/articles/eb4a9f664002ad).
 # RunCat is file-watch based: it re-renders whenever these files change.
 #
 # Data sources (same as coding-agent-tools/*/statusline):
 #   Claude: Keychain "Claude Code-credentials" -> https://api.anthropic.com/api/oauth/usage
 #   Codex:  latest ~/.codex/sessions/**/*.jsonl token_count event (no network)
+#   Gemini: `agy usage --json` (Antigravity CLI; it handles its own auth)
 
 set -u
 
 OUT_DIR="${RUNCAT_METRICS_DIR:-$HOME/.runcat}"
 CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
+AGY_BIN="${AGY_BIN:-$HOME/.local/bin/agy}"
 TZ_DISPLAY="${TZ_DISPLAY:-Asia/Tokyo}"
 
 mkdir -p "$OUT_DIR"
@@ -278,10 +280,41 @@ update_codex() {
     "$(metric_row "Weekly" "$pw" "$rw")"
 }
 
+# ── Gemini ────────────────────────────────────────────────────────────────────
+update_gemini() {
+  [ -x "$AGY_BIN" ] || return 1
+  # --log-file /dev/null: agy otherwise creates a new log file on every run.
+  local response
+  response=$(timeout 60 "$AGY_BIN" --log-file /dev/null usage --json </dev/null 2>/dev/null)
+
+  # agy reports the remaining fraction; convert to used % like the other two.
+  # A missing bucket is an error (keep the previous JSON), not 0% used.
+  local fields p5 pw r5 rw
+  fields=$(echo "$response" | jq -er '
+    [.command.data.groups[].buckets[]] as $b
+    | ("gemini-5h", "gemini-weekly") as $id
+    | ($b | map(select(.id == $id))[0]) as $x
+    | ((1 - $x.remaining_fraction) * 100 | round), ($x.reset_time // "")
+  ' 2>/dev/null) || {
+    echo "[$(now_iso)] gemini: agy usage returned no quota data" >&2
+    return 1
+  }
+  { read -r p5; read -r r5; read -r pw; read -r rw; } <<< "$fields"
+  r5=$(format_reset "$r5" "%-I:%M%p")
+  rw=$(format_reset "$rw" "%b %-d, %-I:%M%p")
+
+  write_metric "$OUT_DIR/gemini-usage.json" "Gemini" "sparkles" "G ${p5}%" \
+    "" \
+    "$(metric_row "5h" "$p5" "$r5")" \
+    "$(metric_row "Weekly" "$pw" "$rw")"
+}
+
 update_claude
 claude_rc=$?
 update_codex
 codex_rc=$?
+update_gemini
+gemini_rc=$?
 
 # Exit 0 if at least one metric updated; launchd treats nonzero as failure noise.
-[ "$claude_rc" -eq 0 ] || [ "$codex_rc" -eq 0 ]
+[ "$claude_rc" -eq 0 ] || [ "$codex_rc" -eq 0 ] || [ "$gemini_rc" -eq 0 ]
