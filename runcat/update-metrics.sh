@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # RunCat Neo custom metrics updater.
-# Writes ~/.runcat/{claude,codex,gemini}-usage.json in the
+# Writes ~/.runcat/{claude,codex,gemini,copilot}-usage.json in the
 # RunCat Neo custom-metrics format (https://zenn.dev/kyome/articles/eb4a9f664002ad).
 # RunCat is file-watch based: it re-renders whenever these files change.
 #
@@ -8,6 +8,7 @@
 #   Claude: Keychain "Claude Code-credentials" -> https://api.anthropic.com/api/oauth/usage
 #   Codex:  latest ~/.codex/sessions/**/*.jsonl token_count event (no network)
 #   Gemini: `agy usage --json` (Antigravity CLI; it handles its own auth)
+#   Copilot: `gh api /copilot_internal/user` (GitHub CLI login; undocumented API)
 
 set -u
 
@@ -309,12 +310,45 @@ update_gemini() {
     "$(metric_row "Weekly" "$pw" "$rw")"
 }
 
+# ── Copilot ───────────────────────────────────────────────────────────────────
+update_copilot() {
+  command -v gh >/dev/null 2>&1 || return 1
+  local response
+  response=$(timeout 30 gh api /copilot_internal/user </dev/null 2>/dev/null)
+
+  # One "title<TAB>used%" line per quota the plan actually has: Free has no
+  # premium requests, paid plans have unlimited chat/completions. The first
+  # line drives the menu bar value. All quotas reset together, monthly.
+  local quotas reset
+  quotas=$(echo "$response" | jq -er '
+    .quota_snapshots as $q
+    | [["Premium", $q.premium_interactions], ["Chat", $q.chat], ["Completions", $q.completions]]
+    | map(select(.[1] | . != null and (.unlimited | not) and .entitlement > 0))
+    | if length == 0 then error("no quota") else .[] end
+    | "\(.[0])\t\([100 - .[1].percent_remaining, 0] | max | round)"
+  ' 2>/dev/null) || {
+    echo "[$(now_iso)] copilot: gh api returned no quota data" >&2
+    return 1
+  }
+  reset=$(format_reset "$(echo "$response" | jq -r '.quota_reset_date_utc // empty')" "%b %-d, %-I:%M%p")
+
+  local title pct bar="" rows=()
+  while IFS=$'\t' read -r title pct; do
+    [ -z "$bar" ] && bar="GH ${pct}%"
+    rows+=("$(metric_row "$title" "$pct" "$reset")")
+  done <<< "$quotas"
+
+  write_metric "$OUT_DIR/copilot-usage.json" "Copilot" "airplane" "$bar" "" "${rows[@]}"
+}
+
 update_claude
 claude_rc=$?
 update_codex
 codex_rc=$?
 update_gemini
 gemini_rc=$?
+update_copilot
+copilot_rc=$?
 
 # Exit 0 if at least one metric updated; launchd treats nonzero as failure noise.
-[ "$claude_rc" -eq 0 ] || [ "$codex_rc" -eq 0 ] || [ "$gemini_rc" -eq 0 ]
+[ "$claude_rc" -eq 0 ] || [ "$codex_rc" -eq 0 ] || [ "$gemini_rc" -eq 0 ] || [ "$copilot_rc" -eq 0 ]

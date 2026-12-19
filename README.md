@@ -20,7 +20,7 @@ machines.
 | [`claude-code/skills/sanitize-artifacts/`](./claude-code/skills/sanitize-artifacts) | Claude Code skill that strips production residue from a generated artifact: sorts every statement into audience-facing content, invisible production guidance, or conversation residue, turns constraints into design decisions instead of disclaimers, and returns the revised deliverable with no process commentary |
 | [`claude-code/statusline/`](./claude-code/statusline) | Claude Code `statusLine` script showing model name, context usage, and 5h / 7d rate-limit utilization |
 | [`codex/statusline/`](./codex/statusline) | Codex usage/status script for tmux, starship, or manual `watch` usage |
-| [`runcat/`](./runcat) | launchd job writing Claude Code / Codex / Gemini rate-limit usage as [RunCat Neo custom metrics](https://zenn.dev/kyome/articles/eb4a9f664002ad) |
+| [`runcat/`](./runcat) | launchd job writing Claude Code / Codex / Gemini / Copilot rate-limit usage as [RunCat Neo custom metrics](https://zenn.dev/kyome/articles/eb4a9f664002ad) |
 
 ## Conventions
 
